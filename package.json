@@ -1,0 +1,14 @@
+{
+  "name": "va-dev-notes-desktop",
+  "version": "1.0.0",
+  "description": "Windows desktop note taking app starter for VA website developers",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "npm run build && electron ."
+  },
+  "devDependencies": {
+    "electron": "^31.0.2",
+    "typescript": "^5.5.4"
+  }
+}

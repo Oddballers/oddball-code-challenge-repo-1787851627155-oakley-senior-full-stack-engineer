@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>VA Dev Notes</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f5f7fb;
+        --panel: #ffffff;
+        --border: #d8dee9;
+        --text: #1f2937;
+        --muted: #6b7280;
+        --accent: #1d4ed8;
+        --accent-soft: #dbeafe;
+        --danger: #b91c1c;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: Arial, Helvetica, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+      }
+
+      .app {
+        display: grid;
+        grid-template-columns: 360px 1fr;
+        height: 100vh;
+      }
+
+      .sidebar,
+      .content {
+        padding: 16px;
+      }
+
+      .sidebar {
+        border-right: 1px solid var(--border);
+        background: var(--panel);
+        overflow: auto;
+      }
+
+      .content {
+        overflow: auto;
+      }
+
+      h1, h2 {
+        margin-top: 0;
+      }
+
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 12px;
+        margin-bottom: 12px;
+      }
+
+      .row {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+
+      .row > * {
+        flex: 1;
+      }
+
+      input, select, textarea, button {
+        width: 100%;
+        padding: 10px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        font: inherit;
+      }
+
+      textarea {
+        min-height: 220px;
+        resize: vertical;
+      }
+
+      button {
+        cursor: pointer;
+        background: var(--accent);
+        color: white;
+        border: none;
+      }
+
+      button.secondary {
+        background: #e5e7eb;
+        color: var(--text);
+      }
+
+      button.danger {
+        background: var(--danger);
+      }
+
+      .note-item {
+        padding: 10px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        margin-bottom: 8px;
+        cursor: pointer;
+        background: #fff;
+      }
+
+      .note-item.active {
+        border-color: var(--accent);
+        background: var(--accent-soft);
+      }
+
+      .meta {
+        color: var(--muted);
+        font-size: 12px;
+        margin-top: 4px;
+      }
+
+      .status {
+        margin-bottom: 12px;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <aside class="sidebar">
+        <h1>VA Dev Notes</h1>
+        <div class="card">
+          <div class="row">
+            <input id="searchInput" type="text" placeholder="Search notes" />
+          </div>
+          <div class="row">
+            <select id="filterCategory">
+              <option value="All">All categories</option>
+              <option value="Bug">Bug</option>
+              <option value="Feature">Feature</option>
+              <option value="Accessibility">Accessibility</option>
+              <option value="Content">Content</option>
+              <option value="DevOps">DevOps</option>
+              <option value="Research">Research</option>
+            </select>
+          </div>
+          <div class="row">
+            <button id="newNoteButton" class="secondary">New Note</button>
+          </div>
+        </div>
+        <div id="notesList"></div>
+      </aside>
+
+      <main class="content">
+        <h2>Note Editor</h2>
+        <div class="status" id="statusText">Loading notes...</div>
+        <div class="card">
+          <div class="row">
+            <input id="titleInput" type="text" placeholder="Title" />
+            <select id="categoryInput">
+              <option value="Bug">Bug</option>
+              <option value="Feature">Feature</option>
+              <option value="Accessibility">Accessibility</option>
+              <option value="Content">Content</option>
+              <option value="DevOps">DevOps</option>
+              <option value="Research">Research</option>
+            </select>
+          </div>
+          <div class="row">
+            <textarea id="bodyInput" placeholder="Write developer notes here..."></textarea>
+          </div>
+          <div class="row">
+            <button id="saveButton">Save Notes</button>
+            <button id="deleteButton" class="danger">Delete Selected</button>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <script>
+      const state = {
+        notes: [],
+        selectedId: null,
+        search: '',
+        category: 'All'
+      };
+
+      const notesList = document.getElementById('notesList');
+      const titleInput = document.getElementById('titleInput');
+      const categoryInput = document.getElementById('categoryInput');
+      const bodyInput = document.getElementById('bodyInput');
+      const searchInput = document.getElementById('searchInput');
+      const filterCategory = document.getElementById('filterCategory');
+      const statusText = document.getElementById('statusText');
+      const newNoteButton = document.getElementById('newNoteButton');
+      const saveButton = document.getElementById('saveButton');
+      const deleteButton = document.getElementById('deleteButton');
+
+      function createId() {
+        return `note-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      }
+
+      function getFilteredNotes() {
+        return state.notes.filter((note) => {
+          const matchesCategory = state.category === 'All' || note.category === state.category;
+          const query = state.search.trim().toLowerCase();
+          const matchesSearch = !query || note.title.toLowerCase().includes(query) || note.body.toLowerCase().includes(query);
+          return matchesCategory && matchesSearch;
+        }).sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+      }
+
+      function getSelectedNote() {
+        return state.notes.find((note) => note.id === state.selectedId) || null;
+      }
+
+      function renderList() {
+        const filtered = getFilteredNotes();
+        notesList.innerHTML = '';
+
+        if (filtered.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'card';
+          empty.textContent = 'No notes found.';
+          notesList.appendChild(empty);
+          return;
+        }
+
+        filtered.forEach((note) => {
+          const item = document.createElement('div');
+          item.className = `note-item ${note.id === state.selectedId ? 'active' : ''}`;
+          item.innerHTML = `
+            <strong>${escapeHtml(note.title || 'Untitled')}</strong>
+            <div class="meta">${escapeHtml(note.category)} • ${new Date(note.updatedAt).toLocaleString()}</div>
+          `;
+          item.addEventListener('click', () => {
+            state.selectedId = note.id;
+            renderEditor();
+            renderList();
+          });
+          notesList.appendChild(item);
+        });
+      }
+
+      function renderEditor() {
+        const note = getSelectedNote();
+        if (!note) {
+          titleInput.value = '';
+          categoryInput.value = 'Bug';
+          bodyInput.value = '';
+          statusText.textContent = 'Create or select a note.';
+          return;
+        }
+
+        titleInput.value = note.title;
+        categoryInput.value = note.category;
+        bodyInput.value = note.body;
+        statusText.textContent = `Editing note updated ${new Date(note.updatedAt).toLocaleString()}`;
+      }
+
+      function escapeHtml(value) {
+        return value
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;')
+          .replaceAll("'", '&#39;');
+      }
+
+      function syncSelectedNoteFromForm() {
+        const note = getSelectedNote();
+        if (!note) return;
+        note.title = titleInput.value.trim();
+        note.category = categoryInput.value;
+        note.body = bodyInput.value;
+        note.updatedAt = new Date().toISOString();
+      }
+
+      async function loadNotes() {
+        state.notes = await window.notesApi.list();
+        state.selectedId = state.notes[0]?.id || null;
+        renderList();
+        renderEditor();
+      }
+
+      newNoteButton.addEventListener('click', () => {
+        const note = {
+          id: createId(),
+          title: 'New note',
+          category: 'Bug',
+          body: '',
+          updatedAt: new Date().toISOString()
+        };
+        state.notes.push(note);
+        state.selectedId = note.id;
+        renderList();
+        renderEditor();
+      });
+
+      saveButton.addEventListener('click', async () => {
+        syncSelectedNoteFromForm();
+        await window.notesApi.saveAll(state.notes);
+        statusText.textContent = 'Notes saved.';
+        renderList();
+        renderEditor();
+      });
+
+      deleteButton.addEventListener('click', async () => {
+        if (!state.selectedId) return;
+        state.notes = state.notes.filter((note) => note.id !== state.selectedId);
+        state.selectedId = state.notes[0]?.id || null;
+        await window.notesApi.saveAll(state.notes);
+        renderList();
+        renderEditor();
+        statusText.textContent = 'Note deleted.';
+      });
+
+      searchInput.addEventListener('input', (event) => {
+        state.search = event.target.value;
+        renderList();
+      });
+
+      filterCategory.addEventListener('change', (event) => {
+        state.category = event.target.value;
+        renderList();
+      });
+
+      titleInput.addEventListener('input', () => {
+        syncSelectedNoteFromForm();
+        renderList();
+      });
+
+      categoryInput.addEventListener('change', () => {
+        syncSelectedNoteFromForm();
+        renderList();
+      });
+
+      bodyInput.addEventListener('input', () => {
+        syncSelectedNoteFromForm();
+      });
+
+      loadNotes();
+    </script>
+  </body>
+</html>
